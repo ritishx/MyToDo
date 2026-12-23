@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1b1f4b">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><title>My Month</title>
+<style>
+:root{color-scheme:dark;--g:rgba(255,255,255,.11);--l:rgba(255,255,255,.24);--t:#fff;--m:#c9cdf5;--a:#8ff0d8}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--t);background:#1b1f4b;min-height:100vh;padding:calc(env(safe-area-inset-top) + 16px) 14px 120px}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 10% 10%,#ff6fa8 0,transparent 40%),radial-gradient(circle at 95% 35%,#35c6ff 0,transparent 45%),radial-gradient(circle at 30% 95%,#8b5cff 0,transparent 50%),#1b1f4b}
+main{max-width:480px;margin:auto}
+.glass{background:var(--g);border:1px solid var(--l);border-radius:26px;backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);box-shadow:inset 0 1px 0 var(--l),0 12px 32px #0004;padding:16px;margin-bottom:14px}
+h1{font-size:32px;letter-spacing:-.02em}h2{font-size:17px;margin-bottom:8px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal small{color:var(--m)}.cal button{aspect-ratio:1;padding:0;background:none;border:0;border-radius:50%}
+.cal .has{box-shadow:inset 0 -3px 0 var(--a)}.cal .sel{background:#fff;color:#1b1f4b;font-weight:700}
+button,input,select{font:inherit;color:var(--t);background:var(--g);border:1px solid var(--l);border-radius:14px;padding:11px;min-width:0}
+option{color:#000}input::placeholder{color:var(--m)}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}form input{flex:1 1 120px}
+.go{background:#fff;color:#1b1f4b;font-weight:600}
+li{list-style:none;display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--l)}ul{padding:0}
+li span{flex:1;overflow-wrap:anywhere}li small{display:block;color:var(--m)}.done span{text-decoration:line-through;opacity:.55}
+li button{padding:4px 11px}
+nav{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:480px;margin:auto;display:flex;padding:6px}
+nav button{flex:1;background:none;border:0}nav .on{background:var(--l)}
+.bar{height:8px;border-radius:9px;background:var(--a);margin:4px 0 12px}p{color:var(--m);margin:6px 0}
+</style></head><body><main id="app"></main><nav class="glass" id="nav"></nav>
+<script>
+const K='mymonth',$=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+let db={tasks:[],food:[],money:[]};try{db=JSON.parse(localStorage[K])||db}catch(e){}
+let day=iso(new Date()),view=new Date(),tab='tasks';
+const save=()=>{try{localStorage[K]=JSON.stringify(db)}catch(e){alert('Could not save. Check phone storage.')}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>'₹'+n.toLocaleString('en-IN');
+const list=(type,sub)=>{const a=db[type].filter(x=>x.day===day);return a.length?'<ul>'+a.map(x=>`<li class="${x.done?'done':''}">${type==='tasks'?`<button aria-label="Done" onclick="tick(${x.id})">${x.done?'✓':'○'}</button>`:''}<span>${esc(x.name)}<small>${esc(sub(x))}</small></span><button aria-label="Delete" onclick="del('${type}',${x.id})">×</button></li>`).join('')+'</ul>':'<p>Nothing yet. Add the first one below.</p>'};
+function calendar(){const y=view.getFullYear(),m=view.getMonth();let h=[...'SMTWTFS'].map(d=>`<small>${d}</small>`).join('')+'<i></i>'.repeat(new Date(y,m,1).getDay());
+for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const k=iso(new Date(y,m,d));h+=`<button class="${k===day?'sel':''} ${db.tasks.some(t=>t.day===k&&!t.done)?'has':''}" onclick="day='${k}';draw()">${d}</button>`}
+return `<div class="glass"><div class="row"><button aria-label="Previous month" onclick="move(-1)">‹</button><h2>${view.toLocaleString('en',{month:'long',year:'numeric'})}</h2><button aria-label="Next month" onclick="move(1)">›</button></div><div class="cal">${h}</div></div>`}
+const forms={
+tasks:['Tasks',x=>x.time||'Any time','<input name="name" placeholder="What needs doing?" required><input name="time" type="time" aria-label="Time">'],
+food:['Food eaten',x=>x.meal,'<input name="name" placeholder="What did you eat?" required><select name="meal"><option>Breakfast<option>Lunch<option>Snack<option>Dinner</select>'],
+money:['Money spent',x=>rs(x.amt)+' · '+x.cat,'<input name="name" placeholder="Spent on what?" required><input name="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="₹ amount" required><select name="cat"><option>Food<option>Travel<option>Bills<option>Shopping<option>Other</select>']};
+function report(){const p=iso(view).slice(0,7),f=k=>db[k].filter(x=>x.day.startsWith(p)),t=f('tasks'),m=f('money'),e=f('food');
+const total=m.reduce((s,x)=>s+x.amt,0),cats={};m.forEach(x=>cats[x.cat]=(cats[x.cat]||0)+x.amt);
+const foods={};e.forEach(x=>{const n=x.name.trim().toLowerCase();foods[n]=(foods[n]||0)+1});
+return calendar()+`<div class="glass"><h2>Month report</h2><p>Tasks done: ${t.filter(x=>x.done).length} of ${t.length}</p><p>Money spent: ${rs(total)}</p><p>Meals logged: ${e.length} on ${new Set(e.map(x=>x.day)).size} days</p></div>
+<div class="glass"><h2>Where money went</h2>${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<p>${c}: ${rs(v)}</p><div class="bar" style="width:${total?v/total*100:0}%"></div>`).join('')||'<p>No spending logged.</p>'}</div>
+<div class="glass"><h2>Eaten most</h2>${Object.entries(foods).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,c])=>`<p>${esc(n)} × ${c}</p>`).join('')||'<p>No meals logged.</p>'}</div>
+<div class="glass"><h2>Backup</h2><button onclick="file('backup.json',JSON.stringify(db))">Save backup</button><p>Restore from a backup:</p><input type="file" accept=".json" onchange="restore(this.files[0])"></div>`}
+function draw(){const d=new Date(day+'T00:00');let h=`<h1>${d.toLocaleDateString('en-IN',{weekday:'long'})}</h1><p>${d.toLocaleDateString('en-IN',{day:'numeric',month:'long'})}</p>`;
+if(tab==='report')h=`<h1>Report</h1>`+report();else{const[title,sub,fields]=forms[tab];
+h+=(tab==='tasks'?calendar():`<input type="date" value="${day}" onchange="if(this.value){day=this.value;view=new Date(day+'T00:00');draw()}" style="margin-bottom:12px">`)+`<div class="glass"><h2>${title}</h2>${list(tab,sub)}<form onsubmit="add(event)">${fields}<button class="go">Add</button></form></div>`;
+if(tab==='tasks')h+=`<div class="glass"><h2>Reminders</h2><button onclick="allow()">Turn on alerts</button> <button onclick="ics()">Send to calendar</button><p>Alerts ring only while this app is open. Calendar reminders ring even when it is closed.</p></div>`}
+$('#app').innerHTML=h;$('#nav').innerHTML=Object.entries({tasks:'Tasks',food:'Food',money:'Money',report:'Report'}).map(([k,v])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';draw()">${v}</button>`).join('')}
+function add(e){e.preventDefault();const o=Object.fromEntries(new FormData(e.target));if(o.amt)o.amt=+o.amt;db[tab].push({...o,id:Date.now(),day});save();draw()}
+function tick(id){const t=db.tasks.find(x=>x.id===id);t.done=!t.done;save();draw()}
+function del(k,id){db[k]=db[k].filter(x=>x.id!==id);save();draw()}
+function move(n){view=new Date(view.getFullYear(),view.getMonth()+n,1);day=iso(view);draw()}
+function file(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
+function restore(f){f&&f.text().then(s=>{const n=JSON.parse(s);if(!n.tasks||!n.food||!n.money)throw 0;db=n;save();draw()}).catch(()=>alert('That is not a backup from this app.'))}
+function ics(){const now=new Date(),todo=db.tasks.filter(t=>!t.done&&t.time&&new Date(t.day+'T'+t.time)>now);if(!todo.length)return alert('Add an upcoming task with a time first.');
+const stamp=now.toISOString().replace(/[-:]|\.\d+/g,'');
+file('reminders.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MyMonth//EN',...todo.flatMap(t=>['BEGIN:VEVENT','UID:'+t.id+'@mymonth','DTSTAMP:'+stamp,'DTSTART:'+t.day.replace(/-/g,'')+'T'+t.time.replace(':','')+'00','DURATION:PT15M','SUMMARY:'+t.name.replace(/([\\;,])/g,'\\$1'),'BEGIN:VALARM','TRIGGER:PT0S','ACTION:DISPLAY','DESCRIPTION:Reminder','END:VALARM','END:VEVENT']),'END:VCALENDAR'].join('\r\n'))}
+function allow(){if(!window.Notification)return alert('On iPhone, add the app to your Home Screen first, then try again.');Notification.requestPermission().then(p=>alert(p==='granted'?'Alerts are on.':'Alerts are blocked. Allow them in phone settings.'))}
+function check(){if(!window.Notification||Notification.permission!=='granted')return;const now=Date.now();db.tasks.forEach(t=>{const late=now-new Date(t.day+'T'+t.time);if(!t.done&&!t.told&&t.time&&late>=0&&late<36e5){t.told=1;save();navigator.serviceWorker.ready.then(r=>r.showNotification(t.name,{body:'Due at '+t.time,icon:'icon.png'}))}})}
+setInterval(check,30000);document.addEventListener('visibilitychange',check);
+if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').then(check);
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist();draw();
+</script></body></html>
